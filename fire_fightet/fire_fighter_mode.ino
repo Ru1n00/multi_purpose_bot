@@ -2,10 +2,10 @@
 
 // -- Pin Configuration --
 // Motor Driver (L298N or similar)
-const int MOTOR_A_IN1 = 5; 
-const int MOTOR_A_IN2 = 4; 
-const int MOTOR_B_IN1 = 7; 
-const int MOTOR_B_IN2 = 6;
+const int LeftMotorForward = 5; 
+const int LeftMotorBackward = 4; 
+const int RightMotorForward = 7; 
+const int RightMotorBackward = 6;
 
 // Servo for water pipe
 const int SERVO_PIN = 3;
@@ -45,10 +45,10 @@ void setup() {
   Serial.println("Firefighter Bot Initializing...");
 
   // Set motor driver pins as outputs
-  pinMode(MOTOR_A_IN1, OUTPUT);
-  pinMode(MOTOR_A_IN2, OUTPUT);
-  pinMode(MOTOR_B_IN1, OUTPUT);
-  pinMode(MOTOR_B_IN2, OUTPUT);
+  pinMode(LeftMotorForward, OUTPUT);
+  pinMode(LeftMotorBackward, OUTPUT);
+  pinMode(RightMotorForward, OUTPUT);
+  pinMode(RightMotorBackward, OUTPUT);
 
   // Set pump relay pin as an output
   pinMode(PUMP_RELAY_PIN, OUTPUT);
@@ -174,46 +174,46 @@ void extinguishFire() {
 
 void moveForward() {
   // Right Wheel Forward
-  digitalWrite(MOTOR_A_IN1, HIGH);
-  digitalWrite(MOTOR_A_IN2, LOW);
+  digitalWrite(LeftMotorForward, HIGH);
+  digitalWrite(LeftMotorBackward, LOW);
   // Left Wheel Forward
-  digitalWrite(MOTOR_B_IN1, HIGH);
-  digitalWrite(MOTOR_B_IN2, LOW);
+  digitalWrite(RightMotorForward, HIGH);
+  digitalWrite(RightMotorBackward, LOW);
 }
 
 void moveBackward() {
   // Right Wheel Backward
-  digitalWrite(MOTOR_A_IN1, LOW);
-  digitalWrite(MOTOR_A_IN2, HIGH);
+  digitalWrite(LeftMotorForward, LOW);
+  digitalWrite(LeftMotorBackward, HIGH);
   // Left Wheel Backward
-  digitalWrite(MOTOR_B_IN1, LOW);
-  digitalWrite(MOTOR_B_IN2, HIGH);
+  digitalWrite(RightMotorForward, LOW);
+  digitalWrite(RightMotorBackward, HIGH);
 }
 
 void turnRight() {
   // Right Wheel Backward
-  digitalWrite(MOTOR_A_IN1, LOW);
-  digitalWrite(MOTOR_A_IN2, HIGH);
+  digitalWrite(LeftMotorForward, LOW);
+  digitalWrite(LeftMotorBackward, HIGH);
   // Left Wheel Forward
-  digitalWrite(MOTOR_B_IN1, HIGH);
-  digitalWrite(MOTOR_B_IN2, LOW);
+  digitalWrite(RightMotorForward, HIGH);
+  digitalWrite(RightMotorBackward, LOW);
 }
 
 void turnLeft() {
   // Right Wheel Forward
-  digitalWrite(MOTOR_A_IN1, HIGH);
-  digitalWrite(MOTOR_A_IN2, LOW);
+  digitalWrite(LeftMotorForward, HIGH);
+  digitalWrite(LeftMotorBackward, LOW);
   // Left Wheel Backward
-  digitalWrite(MOTOR_B_IN1, LOW);
-  digitalWrite(MOTOR_B_IN2, HIGH);
+  digitalWrite(RightMotorForward, LOW);
+  digitalWrite(RightMotorBackward, HIGH);
 }
 
 void stopMotors() {
   // Stop both wheels
-  digitalWrite(MOTOR_A_IN1, LOW);
-  digitalWrite(MOTOR_A_IN2, LOW);
-  digitalWrite(MOTOR_B_IN1, LOW);
-  digitalWrite(MOTOR_B_IN2, LOW);
+  digitalWrite(LeftMotorForward, LOW);
+  digitalWrite(LeftMotorBackward, LOW);
+  digitalWrite(RightMotorForward, LOW);
+  digitalWrite(RightMotorBackward, LOW);
 }
 
 /**
