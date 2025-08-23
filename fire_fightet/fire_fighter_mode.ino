@@ -28,7 +28,7 @@ const int FIRE_DETECTED_THRESHOLD = 800;      // Analog value BELOW which fire i
 // This value determines how close the bot gets to the fire.
 // If the bot stops TOO FAR away, DECREASE this value.
 // If the bot gets TOO CLOSE, INCREASE this value.
-const int SAFE_DISTANCE_THRESHOLD = 100;      // Analog value indicating the bot is very close to the fire.
+const int SAFE_DISTANCE_THRESHOLD = 50;      // Analog value indicating the bot is very close to the fire.
 
 // -- Servo Configuration --
 const int SERVO_LEFT_ANGLE = 135; // Angle for servo to point left
@@ -223,7 +223,7 @@ void stopMotors() {
 void rotate180() {
     Serial.println("  -> Executing 180-degree turn.");
     turnRight(); // Or turnLeft()
-    delay(1000); // Adjust this value until the robot turns ~180 degrees
+    delay(1200); // Adjust this value until the robot turns ~180 degrees
     stopMotors();
     delay(200); // Brief pause after turning
 }
