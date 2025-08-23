@@ -2,10 +2,10 @@
 
 // -- Pin Configuration --
 // Motor Driver (L298N or similar)
-const int MOTOR_A_IN1 = 4; // Motor 1 (e.g., Right Wheel) Input 1
-const int MOTOR_A_IN2 = 5; // Motor 1 (e.g., Right Wheel) Input 2
-const int MOTOR_B_IN1 = 6; // Motor 2 (e.g., Left Wheel) Input 1
-const int MOTOR_B_IN2 = 7; // Motor 2 (e.g., Left Wheel) Input 2
+const int MOTOR_A_IN1 = 5; // Motor 1 (e.g., Right Wheel) Input 1
+const int MOTOR_A_IN2 = 4; // Motor 1 (e.g., Right Wheel) Input 2
+const int MOTOR_B_IN1 = 7; // Motor 2 (e.g., Left Wheel) Input 1
+const int MOTOR_B_IN2 = 6; // Motor 2 (e.g., Left Wheel) Input 2
 
 // Servo for water pipe
 const int SERVO_PIN = 3;
@@ -13,7 +13,7 @@ const int SERVO_PIN = 3;
 // Water pump relay
 const int PUMP_RELAY_PIN = 8;
 
-// Flame Sensors (Analog)
+// Flame Sensors (Analog) - Updated pins as per your code
 const int FRONT_FLAME_SENSOR_PIN = A5;
 const int BACK_FLAME_SENSOR_PIN = A4;
 
@@ -23,7 +23,12 @@ const int BACK_FLAME_SENSOR_PIN = A4;
 // No Fire = High Value (~1023), Strong Fire = Low Value (~0-100).
 // You MUST calibrate these values by watching the Serial Monitor.
 const int FIRE_DETECTED_THRESHOLD = 800;      // Analog value BELOW which fire is considered present.
-const int SAFE_DISTANCE_THRESHOLD = 300;      // Analog value indicating the bot is very close to the fire.
+
+// ** CALIBRATION CRITICAL **
+// This value determines how close the bot gets to the fire.
+// If the bot stops TOO FAR away, DECREASE this value.
+// If the bot gets TOO CLOSE, INCREASE this value.
+const int SAFE_DISTANCE_THRESHOLD = 100;      // Analog value indicating the bot is very close to the fire.
 
 // -- Servo Configuration --
 const int SERVO_LEFT_ANGLE = 135; // Angle for servo to point left
