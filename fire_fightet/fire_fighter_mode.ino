@@ -2,10 +2,10 @@
 
 // -- Pin Configuration --
 // Motor Driver (L298N or similar)
-const int MOTOR_A_IN1 = 5; // Motor 1 (e.g., Right Wheel) Input 1
-const int MOTOR_A_IN2 = 4; // Motor 1 (e.g., Right Wheel) Input 2
-const int MOTOR_B_IN1 = 7; // Motor 2 (e.g., Left Wheel) Input 1
-const int MOTOR_B_IN2 = 6; // Motor 2 (e.g., Left Wheel) Input 2
+const int MOTOR_A_IN1 = 5; 
+const int MOTOR_A_IN2 = 4; 
+const int MOTOR_B_IN1 = 7; 
+const int MOTOR_B_IN2 = 6;
 
 // Servo for water pipe
 const int SERVO_PIN = 3;
