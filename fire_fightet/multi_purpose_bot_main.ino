@@ -1,5 +1,7 @@
 #include <Servo.h>
 #include <NewPing.h>
+#include <SPI.h>
+#include <RF24.h>
 
 // --- Pin Configuration (Consistent Across All Modes) ---
 // Motor Driver (L298N)
@@ -9,10 +11,10 @@ const int RightMotorForward = 7;
 const int RightMotorBackward = 6;
 
 // Servo Motor
-const int SERVO_PIN = 3; // Renamed from SERVO for clarity
+const int SERVO_PIN = 3;
 
 // Water Pump Relay
-const int PUMP = 8; // Renamed from PUMP_RELAY_PIN for consistency
+const int PUMP = 8;
 
 // Flame Sensors (Analog)
 const int FRONT_FLAME_SENSOR_PIN = A5;
@@ -22,10 +24,15 @@ const int BACK_FLAME_SENSOR_PIN = A4;
 const int trig_pin = A1;
 const int echo_pin = A2;
 
+// NRF24L01 Radio Pins & Address
+RF24 radio(9, 10); // CE, CSN
+const byte address[6] = "00001";
+
 
 // --- Mode & State Variables ---
 char currentMode = '1'; // Start in Manual Control mode
 char manualCommand;     // Stores command for manual mode ('F', 'B', 'L', 'R')
+bool fireAlertSent = false; // Flag to track if fire alert has been sent
 
 
 // --- Fire Fighter Mode Specific Constants & Variables ---
@@ -69,6 +76,14 @@ void setup() {
   // Attach the servo to its pin
   servo.attach(SERVO_PIN);
   servo.write(90); // Start centered
+
+  // <<< NEW: Initialize NRF24L01 Radio as Transmitter >>>
+  radio.begin();
+  radio.setPALevel(RF24_PA_LOW);
+  radio.setChannel(100); // Use a channel away from common Wi-Fi
+  radio.openWritingPipe(address);
+  radio.stopListening();
+  Serial.println("NRF24L01 Radio Initialized.");
 
   // Initial distance readings (from original obstacle avoidance setup)
   delay(2000);
@@ -121,6 +136,17 @@ void loop() {
   }
 }
 
+// =========================================================================
+// NRF24L01 RADIO SEND FUNCTION
+// =========================================================================
+void sendRadioMessage(const char* message) {
+  if (radio.write(message, strlen(message) + 1)) {
+    Serial.print("Radio message sent: ");
+    Serial.println(message);
+  } else {
+    Serial.println("Failed to send radio message.");
+  }
+}
 
 // =========================================================================
 // MODE 1: MANUAL CONTROL
@@ -157,22 +183,32 @@ void runManualMode() {
 // MODE 2: FIRE FIGHTER
 // =========================================================================
 void runFireFighterMode() {
-  // This function contains the logic from the original firefighter loop()
   int frontFireValue = analogRead(FRONT_FLAME_SENSOR_PIN);
   int backFireValue = analogRead(BACK_FLAME_SENSOR_PIN);
 
   bool frontFireDetected = frontFireValue < FIRE_DETECTED_THRESHOLD;
   bool backFireDetected = backFireValue < FIRE_DETECTED_THRESHOLD;
 
-  if (frontFireDetected) {
-    handleFrontFire();
-  } else if (backFireDetected) {
-    rotate180();
-    handleFrontFire();
+  if (frontFireDetected || backFireDetected) {
+    // <<< Send "fire" alert only once per incident >>>
+    if (!fireAlertSent) {
+      sendRadioMessage("fire");
+      fireAlertSent = true;
+    }
+    
+    if (frontFireDetected) {
+      handleFrontFire();
+    } else if (backFireDetected) {
+      rotate180();
+      handleFrontFire();
+    }
   } else {
+    // If no fire is detected, reset everything
     common_stopMotors();
     digitalWrite(PUMP, LOW);
     servo.write(SERVO_CENTER_ANGLE);
+    // Reset the alert flag if there's no fire, allowing new alerts
+    fireAlertSent = false; 
   }
   delay(100); // Small delay from original firefighter loop
 }
@@ -201,6 +237,9 @@ void extinguishFire() {
     servo.write(SERVO_CENTER_ANGLE);
     delay(SERVO_SWEEP_DELAY);
   }
+  // <<< Fire is out, send "extinguished" message >>>
+  sendRadioMessage("extinguished");
+
   digitalWrite(PUMP, LOW);
   servo.write(SERVO_CENTER_ANGLE);
   common_stopMotors();
@@ -218,7 +257,6 @@ void rotate180() {
 // MODE 3: OBSTACLE AVOIDANCE
 // =========================================================================
 void runObstacleAvoidanceMode() {
-  // This function contains the logic from the original obstacle avoidance loop()
   digitalWrite(PUMP, LOW); // Ensure pump is always off in this mode
   int distanceRight = 0;
   int distanceLeft = 0;
@@ -236,7 +274,7 @@ void runObstacleAvoidanceMode() {
     distanceLeft = obstacle_lookLeft();
     delay(300);
 
-    if (distance >= distanceLeft) { // This logic is from your original code
+    if (distance >= distanceLeft) { 
       obstacle_turnRight();
       obstacle_stopMotors();
     } else {
@@ -283,7 +321,7 @@ void obstacle_stopMotors() {
   digitalWrite(RightMotorForward, LOW);
   digitalWrite(LeftMotorForward, LOW);
   digitalWrite(RightMotorBackward, LOW);
-  digitalWrite(LeftMotorBackward, LOW); // Original code had this typo, preserved here
+  digitalWrite(LeftMotorBackward, LOW);
 }
 
 void obstacle_moveForward() {
