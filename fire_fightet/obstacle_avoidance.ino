@@ -49,11 +49,11 @@ void loop(){
   delay(50);
 
   if (distance <= 20){
-    moveStop();
+    stopMotors();
     delay(300);
     moveBackward();
     delay(400);
-    moveStop();
+    stopMotors();
     delay(300);
     distanceRight = lookRight();
     delay(300);
@@ -62,11 +62,11 @@ void loop(){
 
     if (distance >= distanceLeft){
       turnRight();
-      moveStop();
+      stopMotors();
     }
     else{
       turnLeft();
-      moveStop();
+      stopMotors();
     }
   }
   else{
@@ -103,7 +103,7 @@ int readPing(){
   return cm;
 }
 
-void moveStop(){
+void stopMotors(){
   
   digitalWrite(RightMotorForward, LOW);
   digitalWrite(LeftMotorForward, LOW);
