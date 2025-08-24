@@ -36,12 +36,18 @@ bool fireAlertSent = false; // Flag to track if fire alert has been sent
 
 
 // --- Fire Fighter Mode Specific Constants & Variables ---
-const int FIRE_DETECTED_THRESHOLD = 400;
+const int FIRE_DETECTED_THRESHOLD = 250;
 const int SAFE_DISTANCE_THRESHOLD = 50;
 const int SERVO_LEFT_ANGLE = 135;
 const int SERVO_CENTER_ANGLE = 90;
 const int SERVO_RIGHT_ANGLE = 45;
 const int SERVO_SWEEP_DELAY = 500;
+
+// <<< FIX: State machine definitions for non-blocking logic >>>
+enum FirefighterState { F_IDLE, F_APPROACHING, F_EXTINGUISHING, F_ROTATING, F_COOLDOWN };
+FirefighterState firefighterState = F_IDLE;
+unsigned long stateChangeTime = 0; 
+unsigned long servoLastSweepTime = 0;
 
 
 // --- Obstacle Avoidance Mode Specific Constants & Variables ---
@@ -112,6 +118,12 @@ void loop() {
     if (receivedChar == '1' || receivedChar == '2' || receivedChar == '3') {
       currentMode = receivedChar;
       common_stopMotors(); // Stop the bot when changing modes
+      
+      // <<< FIX: This is critical. It resets the firefighter logic to a clean state. >>>
+      firefighterState = F_IDLE; 
+      digitalWrite(PUMP, LOW); // Ensure pump is off when switching modes
+      servo.write(SERVO_CENTER_ANGLE);
+      
       Serial.print("Mode switched to: ");
       if(currentMode == '1') Serial.println("Manual Control");
       if(currentMode == '2') Serial.println("Fire Fighter");
@@ -180,80 +192,114 @@ void runManualMode() {
 
 
 // =========================================================================
-// MODE 2: FIRE FIGHTER
+// MODE 2: FIRE FIGHTER (START OF CORRECTED NON-BLOCKING LOGIC)
 // =========================================================================
+
+// --- Robust Sensor Reading Functions to filter noise ---
+int readFrontFireSensor() {
+  long sum = 0;
+  for (int i = 0; i < 5; i++) { sum += analogRead(FRONT_FLAME_SENSOR_PIN); }
+  return sum / 5;
+}
+
+int readBackFireSensor() {
+  long sum = 0;
+  for (int i = 0; i < 5; i++) { sum += analogRead(BACK_FLAME_SENSOR_PIN); }
+  return sum / 5;
+}
+
 void runFireFighterMode() {
-  int frontFireValue = analogRead(FRONT_FLAME_SENSOR_PIN);
-  int backFireValue = analogRead(BACK_FLAME_SENSOR_PIN);
+  // Use robust reading functions to avoid false triggers from electrical noise.
+  int frontFireValue = readFrontFireSensor();
+  bool isFrontFire = frontFireValue < FIRE_DETECTED_THRESHOLD;
+  
+  bool isBackFire = false;
+  // Only check for a back fire when truly idle to prevent false positive loops.
+  if (firefighterState == F_IDLE) {
+    int backFireValue = readBackFireSensor();
+    isBackFire = backFireValue < FIRE_DETECTED_THRESHOLD;
+  }
 
-  bool frontFireDetected = frontFireValue < FIRE_DETECTED_THRESHOLD;
-  bool backFireDetected = backFireValue < FIRE_DETECTED_THRESHOLD;
-
-  if (frontFireDetected || backFireDetected) {
-    // <<< Send "fire" alert only once per incident >>>
-    if (!fireAlertSent) {
-      sendRadioMessage("fire");
-      fireAlertSent = true;
-    }
+  // The state machine decides what to do based on the current state.
+  // It runs very quickly and exits, so the main loop is never blocked.
+  switch (firefighterState) {
     
-    if (frontFireDetected) {
-      handleFrontFire();
-    } else if (backFireDetected) {
-      rotate180();
-      handleFrontFire();
-    }
-  } else {
-    // If no fire is detected, reset everything
-    common_stopMotors();
-    digitalWrite(PUMP, LOW);
-    servo.write(SERVO_CENTER_ANGLE);
-    // Reset the alert flag if there's no fire, allowing new alerts
-    fireAlertSent = false; 
-  }
-  delay(100); // Small delay from original firefighter loop
-}
+    case F_IDLE:
+      common_stopMotors();
+      digitalWrite(PUMP, LOW);
+      servo.write(SERVO_CENTER_ANGLE);
+      fireAlertSent = false;
 
-void handleFrontFire() {
-  while (analogRead(FRONT_FLAME_SENSOR_PIN) > SAFE_DISTANCE_THRESHOLD) {
-    common_moveForward();
-    Serial.println("Moving forward");
-    if (analogRead(FRONT_FLAME_SENSOR_PIN) > FIRE_DETECTED_THRESHOLD) {
+      if (isFrontFire) {
+        firefighterState = F_APPROACHING;
+      } else if (isBackFire) {
+        firefighterState = F_ROTATING;
+      }
+      break;
+
+    case F_APPROACHING:
+      if (!fireAlertSent) {
+        sendRadioMessage("fire");
+        fireAlertSent = true;
+      }
+
+      if (!isFrontFire) {
+        firefighterState = F_IDLE;
+        if(fireAlertSent)
+          sendRadioMessage("extinguished");
+        return; 
+      } 
+      
+      if (frontFireValue < SAFE_DISTANCE_THRESHOLD) {
         common_stopMotors();
+        firefighterState = F_EXTINGUISHING;
+      } else {
+        common_moveForward();
+      }
+      break;
+
+    case F_EXTINGUISHING:
+      digitalWrite(PUMP, HIGH);
+
+      if (!isFrontFire) {
         sendRadioMessage("extinguished");
-        return;
-    }
+        stateChangeTime = millis(); 
+        firefighterState = F_COOLDOWN; 
+        return; 
+      } 
+      
+      // This non-blocking sweep doesn't use delay().
+      if (millis() - servoLastSweepTime > SERVO_SWEEP_DELAY) {
+        servoLastSweepTime = millis();
+        if (servo.read() > SERVO_CENTER_ANGLE) servo.write(SERVO_RIGHT_ANGLE);
+        else servo.write(SERVO_LEFT_ANGLE);
+      }
+      break;
+      
+    case F_ROTATING:
+      // A short, one-time delay for a turn is acceptable.
+      common_turnRight();
+      delay(1100);
+      common_stopMotors();
+      delay(200);
+      
+      firefighterState = F_APPROACHING;
+      break;
+      
+    case F_COOLDOWN: 
+      // After a fire, wait here for 2 seconds to let sensors stabilize.
+      common_stopMotors();
+      digitalWrite(PUMP, LOW);
+      if (millis() - stateChangeTime > 2000) {
+        firefighterState = F_IDLE;
+      }
+      break;
   }
-  common_stopMotors();
-  extinguishFire();
 }
 
-void extinguishFire() {
-  digitalWrite(PUMP, HIGH);
-  while (analogRead(FRONT_FLAME_SENSOR_PIN) < FIRE_DETECTED_THRESHOLD) {
-    servo.write(SERVO_LEFT_ANGLE);
-    delay(SERVO_SWEEP_DELAY);
-    servo.write(SERVO_CENTER_ANGLE);
-    delay(SERVO_SWEEP_DELAY);
-    servo.write(SERVO_RIGHT_ANGLE);
-    delay(SERVO_SWEEP_DELAY);
-    servo.write(SERVO_CENTER_ANGLE);
-    delay(SERVO_SWEEP_DELAY);
-    Serial.println("Extinguishing");
-  }
-  // <<< Fire is out, send "extinguished" message >>>
-  sendRadioMessage("extinguished");
-
-  digitalWrite(PUMP, LOW);
-  servo.write(SERVO_CENTER_ANGLE);
-  common_stopMotors();
-}
-
-void rotate180() {
-    common_turnRight();
-    delay(1100);
-    common_stopMotors();
-    delay(200);
-}
+// =========================================================================
+// MODE 2: FIRE FIGHTER (END OF CORRECTED NON-BLOCKING LOGIC)
+// =========================================================================
 
 
 // =========================================================================
