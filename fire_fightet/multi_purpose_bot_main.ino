@@ -36,7 +36,7 @@ bool fireAlertSent = false; // Flag to track if fire alert has been sent
 
 
 // --- Fire Fighter Mode Specific Constants & Variables ---
-const int FIRE_DETECTED_THRESHOLD = 800;
+const int FIRE_DETECTED_THRESHOLD = 400;
 const int SAFE_DISTANCE_THRESHOLD = 50;
 const int SERVO_LEFT_ANGLE = 135;
 const int SERVO_CENTER_ANGLE = 90;
@@ -216,8 +216,10 @@ void runFireFighterMode() {
 void handleFrontFire() {
   while (analogRead(FRONT_FLAME_SENSOR_PIN) > SAFE_DISTANCE_THRESHOLD) {
     common_moveForward();
+    Serial.println("Moving forward");
     if (analogRead(FRONT_FLAME_SENSOR_PIN) > FIRE_DETECTED_THRESHOLD) {
         common_stopMotors();
+        sendRadioMessage("extinguished");
         return;
     }
   }
@@ -236,6 +238,7 @@ void extinguishFire() {
     delay(SERVO_SWEEP_DELAY);
     servo.write(SERVO_CENTER_ANGLE);
     delay(SERVO_SWEEP_DELAY);
+    Serial.println("Extinguishing");
   }
   // <<< Fire is out, send "extinguished" message >>>
   sendRadioMessage("extinguished");
